@@ -1,6 +1,6 @@
 /* MYES English — PWA personale. Dati nel dispositivo (IndexedDB), sincronizzazione facoltativa con un Gist privato. */
 'use strict';
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 
 /* ---------- icone ---------- */
 const I = {
@@ -8,6 +8,7 @@ const I = {
   words:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
   review:'<rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>',
   grammar:'<path d="M4 19V5l8 3 8-3v14l-8 3z"/><path d="M12 8v14"/>',
+  mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   diary:'<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M16 2v4M4 10h16"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
   speak:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
@@ -274,7 +275,7 @@ function speak(text){
 const clean = t => String(t).split(/\s+\/\s+|\s+vs\s+/)[0].replace(/\(.*?\)/g,'').trim();
 
 /* ---------- navigazione ---------- */
-const ROUTES = [['oggi','Oggi','home'],['parole','Parole','words'],['ripasso','Ripasso','review'],['grammatica','Grammatica','grammar']];
+const ROUTES = [['oggi','Oggi','home'],['parole','Parole','words'],['ripasso','Ripasso','review'],['grammatica','Grammatica','grammar'],['speaking','Speaking','mic']];
 const ALL_ROUTES = [...ROUTES.map(r=>r[0]), 'impostazioni'];
 function navHTML(side){
   const due = todayQueue().all.length;
@@ -551,6 +552,26 @@ function vGrammatica(){
     ${GRAMMAR.map(t=>{ const g=gStat(t.id); const badge = !g ? '' : g.rate>=0.34 ? '<span class="status err" style="justify-self:start"><i></i>Da rinforzare</span>' : '<span class="status ok" style="justify-self:start"><i></i>'+g.r+'/'+(g.r+g.w)+' giuste</span>'; return `<button class="card topic" data-act="topic" data-id="${t.id}"><span class="tag">${esc(t.tag)}</span><h3>${esc(t.title)}</h3><p>${esc(t.sub)}</p>${badge}</button>`; }).join('')}
   </section>`;
 }
+function vSpeaking(){
+  const list = (typeof SPEECHES!=='undefined') ? SPEECHES : [];
+  const bold = t => esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+  const plain = t => t.replace(/\*\*/g,'');
+  return `
+  <header class="topbar"><div><div class="eyebrow">Speaking</div><h1>Discorsi</h1><p class="muted" style="margin:6px 0 0">Testi da preparare per l'esame. In grassetto i tempi verbali da notare.</p></div>${gearBtn()}</header>
+  ${list.map(sp=>{ const hide = S.spHide===sp.id; return `
+  <section class="card sec">
+    <div class="eyebrow">${esc(sp.tag)}</div>
+    <h2 style="margin:0">${esc(sp.title)}</h2>
+    <p class="muted" style="margin:0">${esc(sp.sub)}</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <button class="btn sm" data-act="speak" data-t="${esc(sp.text.map(plain).join(' '))}">${ico('speak')} Ascolta</button>
+      <button class="btn sm ${hide?'primary':''}" data-act="sp-hide" data-id="${sp.id}">${hide?'Mostra il testo':'Prova a memoria'}</button>
+    </div>
+    ${hide ? `<p class="muted" style="margin:0">Rispondi ad alta voce a ogni domanda, poi controlla il testo.</p><ol class="uses">${sp.prompts.map(q=>`<li>${esc(q)}</li>`).join('')}</ol>`
+      : sp.text.map(par=>`<p style="margin:0;line-height:1.6">${bold(par)}</p>`).join('')}
+  </section>
+  ${sp.mistakes&&sp.mistakes.length?`<section class="card sec"><h3>Errori da non ripetere</h3>${tableHTML([['Sbagliato','Corretto','Perché'], ...sp.mistakes])}</section>`:''}`; }).join('')}`;
+}
 function tableHTML(rows){
   return `<div class="tbl-wrap"><table class="ctab"><thead><tr>${rows[0].map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.slice(1).map(r=>`<tr>${r.map((c,i)=>`<td${i===0?' style="font-weight:700"':''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
@@ -674,13 +695,13 @@ function render(){
   if(!S.ready) return;
   $('#sidenav').innerHTML = navHTML(true);
   $('#tabbar').innerHTML = navHTML(false);
-  const views = {oggi:vOggi, parole:vParole, ripasso:vRipasso, grammatica:vGrammatica, impostazioni:vImpostazioni};
+  const views = {oggi:vOggi, parole:vParole, ripasso:vRipasso, grammatica:vGrammatica, speaking:vSpeaking, impostazioni:vImpostazioni};
   const active = document.activeElement; const keepId = active && (active.id==='q' || active.id==='tok') ? active.id : null;
   const pos = keepId ? active.selectionStart : 0; const tokVal = $('#tok') ? $('#tok').value : '';
   $('#view').innerHTML = (views[S.route]||vOggi)();
   if($('#tok') && tokVal) $('#tok').value = tokVal;
   if(keepId && $('#'+keepId)){ const q=$('#'+keepId); q.focus(); try{ q.setSelectionRange(pos,pos); }catch(e){} }
-  $('#fab').style.display = (S.session||S.quiz||S.gq||S.route==='impostazioni'||S.route==='grammatica') ? 'none' : '';
+  $('#fab').style.display = (S.session||S.quiz||S.gq||S.route==='impostazioni'||S.route==='grammatica'||S.route==='speaking') ? 'none' : '';
   setSyncNote();
 }
 
@@ -697,6 +718,7 @@ document.addEventListener('click', async ev=>{
   switch(act){
     case 'toggle': S.open = S.open===id?null:id; render(); break;
     case 'speak': ev.stopPropagation(); speak(a.dataset.t); break;
+    case 'sp-hide': S.spHide = S.spHide===a.dataset.id ? null : a.dataset.id; render(); break;
     case 'star': { const w=live('words').find(x=>x.id===id); const {id:_,...r}=w; put('words',id,{...r,star:!w.star}); break; }
     case 'add-word': closeSheet(); wordForm(); break;
     case 'edit-word': wordForm(live('words').find(x=>x.id===id)); break;
