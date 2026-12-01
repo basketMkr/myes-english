@@ -1,6 +1,6 @@
 /* MYES English — PWA personale. Dati nel dispositivo (IndexedDB), sincronizzazione facoltativa con un Gist privato. */
 'use strict';
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '1.4.0';
 
 /* ---------- icone ---------- */
 const I = {
@@ -568,7 +568,7 @@ function vSpeaking(){
       <button class="btn sm ${hide?'primary':''}" data-act="sp-hide" data-id="${sp.id}">${hide?'Mostra il testo':'Prova a memoria'}</button>
     </div>
     ${hide ? `<p class="muted" style="margin:0">Rispondi ad alta voce a ogni domanda, poi controlla il testo.</p><ol class="uses">${sp.prompts.map(q=>`<li>${esc(q)}</li>`).join('')}</ol>`
-      : sp.text.map(par=>`<p style="margin:0;line-height:1.6">${bold(par)}</p>`).join('')}
+      : sp.text.map((par,i)=>`${sp.paired&&sp.prompts[i]?`<p class="muted" style="margin:6px 0 -4px;font-size:14px;font-weight:700">${i+1}. ${esc(sp.prompts[i])}</p>`:''}<p style="margin:0;line-height:1.6">${bold(par)}</p>`).join('')}
   </section>
   ${sp.mistakes&&sp.mistakes.length?`<section class="card sec"><h3>Errori da non ripetere</h3>${tableHTML([['Sbagliato','Corretto','Perché'], ...sp.mistakes])}</section>`:''}`; }).join('')}`;
 }
